@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="{{ url_for('static', filename='common.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
+    <title>SelfSplit - Welcome</title>
+</head>
+<body class="auth-body">
+    <!-- Auth Clock -->
+    <div class="auth-clock">
+        <div id="auth-live-clock">🕐 Loading...</div>
+        <div id="auth-live-date"></div>
+    </div>
+
+    <div class="auth-container">
+        <div class="auth-header">
+            <div class="auth-logo">🧠</div>
+            <h1>SelfSplit</h1>
+            <p>AI-Powered Task Management & Productivity Companion</p>
+            
+            <!-- Display current date -->
+            <div class="header-stats">
+                <span class="stat-badge">📅 {{ current_time.split(' ')[0] if current_time else '' }}</span>
+                <span class="stat-badge">🚀 Get Started Today</span>
+                <span class="stat-badge">🎯 Boost Your Productivity</span>
+            </div>
+        </div>
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="flash-{{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <div class="auth-options">
+            <a href="{{ url_for('login') }}" class="auth-button">Login</a>
+            <a href="{{ url_for('register') }}" class="auth-button" style="background: linear-gradient(135deg, #27ae60, #2ecc71);">Register</a>
+        </div>
+
+        <div class="features-list">
+            <h4>✨ Why Choose SelfSplit?</h4>
+            <ul>
+                <li>🤖 AI-powered task recommendations based on your energy levels</li>
+                <li>⏰ Smart deadline tracking with real-time alerts</li>
+                <li>📊 Real-time productivity analytics and insights</li>
+                <li>🍅 Built-in Pomodoro focus timer</li>
+                <li>🎯 Personalized energy-based task scheduling</li>
+                <li>⏱️ Time tracking for each task</li>
+                <li>📈 Progress visualization with charts</li>
+                <li>🤖 AI productivity coach for guidance</li>
+            </ul>
+        </div>
+
+        <!-- Quick Stats Preview -->
+        <div class="features-list" style="margin-top: 20px;">
+            <h4>📊 How SelfSplit Works</h4>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 15px;">
+                <div style="text-align: center; padding: 15px; background: rgba(255,255,255,0.1); border-radius: 10px;">
+                    <div style="font-size: 2em;">1</div>
+                    <div style="font-size: 0.9em; margin-top: 5px;">Add Tasks with Deadlines</div>
+                </div>
+                <div style="text-align: center; padding: 15px; background: rgba(255,255,255,0.1); border-radius: 10px;">
+                    <div style="font-size: 2em;">2</div>
+                    <div style="font-size: 0.9em; margin-top: 5px;">Set Your Energy Level</div>
+                </div>
+                <div style="text-align: center; padding: 15px; background: rgba(255,255,255,0.1); border-radius: 10px;">
+                    <div style="font-size: 2em;">3</div>
+                    <div style="font-size: 0.9em; margin-top: 5px;">Get AI Recommendations</div>
+                </div>
+                <div style="text-align: center; padding: 15px; background: rgba(255,255,255,0.1); border-radius: 10px;">
+                    <div style="font-size: 2em;">4</div>
+                    <div style="font-size: 0.9em; margin-top: 5px;">Track Progress & Improve</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Testimonials -->
+        <div class="features-list" style="margin-top: 20px;">
+            <h4>💬 What Users Say</h4>
+            <div style="font-style: italic; color: #666; line-height: 1.6;">
+                <p>"SelfSplit helped me increase my productivity by 40%! The energy-based task matching is genius."</p>
+                <p style="text-align: right; margin-top: 10px;">- Sarah, Software Developer</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer style="text-align: center; padding: 20px; color: white; margin-top: 30px;">
+        <p>SelfSplit 🧠 • AI-Powered Productivity • {{ current_time.split(' ')[0] if current_time else '' }}</p>
+        <p style="font-size: 0.9em; opacity: 0.8; margin-top: 5px;">
+            Start your productivity journey today!
+        </p>
+    </footer>
+
+    <!-- JavaScript Files -->
+    <script src="{{ url_for('static', filename='common.js') }}"></script>
+    <script src="{{ url_for('static', filename='auth.js') }}"></script>
+
+    <script>
+        // Enhanced auth clock with smooth animations
+        function updateAuthClock() {
+            const now = new Date();
+            
+            // Format time (HH:MM AM/PM)
+            const time = now.toLocaleTimeString('en-US', { 
+                hour12: true, 
+                hour: '2-digit', 
+                minute: '2-digit'
+            });
+            
+            // Format date (Day, Month Date, Year)
+            const date = now.toLocaleDateString('en-US', { 
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+            
+            // Update DOM with smooth transition
+            const clockElement = document.getElementById('auth-live-clock');
+            const dateElement = document.getElementById('auth-live-date');
+            
+            if (clockElement) {
+                clockElement.style.opacity = '0';
+                setTimeout(() => {
+                    clockElement.textContent = `🕐 ${time}`;
+                    clockElement.style.opacity = '1';
+                }, 150);
+            }
+            
+            if (dateElement) {
+                dateElement.style.opacity = '0';
+                setTimeout(() => {
+                    dateElement.textContent = date;
+                    dateElement.style.opacity = '1';
+                }, 150);
+            }
+        }
+
+        // Initialize when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🚀 SelfSplit Landing Page Loaded');
+            
+            // Start real-time clock
+            updateAuthClock();
+            setInterval(updateAuthClock, 30000); // Update every 30 seconds
+            
+            // Add entrance animations
+            setTimeout(() => {
+                const elements = document.querySelectorAll('.auth-container > *');
+                elements.forEach((element, index) => {
+                    element.style.opacity = '0';
+                    element.style.transform = 'translateY(20px)';
+                    
+                    setTimeout(() => {
+                        element.style.transition = 'all 0.6s ease';
+                        element.style.opacity = '1';
+                        element.style.transform = 'translateY(0)';
+                    }, index * 200);
+                });
+            }, 300);
+
+            // Add hover effects to auth buttons
+            const authButtons = document.querySelectorAll('.auth-button');
+            authButtons.forEach(button => {
+                button.addEventListener('mouseenter', function() {
+                    this.style.transform = 'translateY(-3px) scale(1.02)';
+                });
+                
+                button.addEventListener('mouseleave', function() {
+                    this.style.transform = 'translateY(0) scale(1)';
+                });
+                
+                button.addEventListener('click', function() {
+                    this.style.transform = 'scale(0.95)';
+                    setTimeout(() => {
+                        this.style.transform = 'scale(1)';
+                    }, 150);
+                });
+            });
+        });
+
+        // Show loading state for buttons
+        document.querySelectorAll('.auth-button').forEach(button => {
+            button.addEventListener('click', function(e) {
+                const originalText = this.innerHTML;
+                this.innerHTML = '🎯 Redirecting...';
+                
+                setTimeout(() => {
+                    this.innerHTML = originalText;
+                }, 2000);
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="{{ url_for('static', filename='common.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
+    <title>SelfSplit - Login</title>
+</head>
+<body class="auth-body">
+    <!-- Auth Clock -->
+    <div class="auth-clock">
+        <div id="auth-live-clock">🕐 Loading...</div>
+        <div id="auth-live-date"></div>
+    </div>
+
+    <div class="auth-container">
+        <div class="auth-header">
+            <div class="auth-logo">🧠</div>
+            <h1>SelfSplit</h1>
+            <p>AI-Powered Productivity Platform</p>
+        </div>
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="flash-{{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <div class="demo-credentials">
+            <div class="demo-title">Try Demo Account:</div>
+            <div class="demo-code">Username: demo</div>
+            <div class="demo-code">Password: demo123</div>
+        </div>
+
+        <form method="POST" id="loginForm">
+            <div class="form-group">
+                <label for="username">Username</label>
+                <input type="text" id="username" name="username" placeholder="Enter your username" required value="{{ request.form.username if request.form }}">
+            </div>
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" placeholder="Enter your password" required>
+            </div>
+            <button type="submit" class="btn" id="submitBtn">Sign In to Dashboard</button>
+        </form>
+
+        <div class="links">
+            <p>New to SelfSplit? <a href="{{ url_for('register') }}">Create an account</a></p>
+        </div>
+
+        <div class="feature-list">
+            <div class="feature-item">
+                <span class="feature-icon">✅</span>
+                Smart Task Management
+            </div>
+            <div class="feature-item">
+                <span class="feature-icon">🤖</span>
+                AI Productivity Coach
+            </div>
+            <div class="feature-item">
+                <span class="feature-icon">⏱️</span>
+                Time Tracking & Analytics
+            </div>
+            <div class="feature-item">
+                <span class="feature-icon">🎯</span>
+                Personalized Recommendations
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript Files -->
+    <script src="{{ url_for('static', filename='common.js') }}"></script>
+    <script src="{{ url_for('static', filename='auth.js') }}"></script>
+
+    <script>
+        // Form submission handler
+        document.getElementById('loginForm').addEventListener('submit', function(e) {
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.innerHTML = 'Signing In... 🔐';
+            submitBtn.classList.add('btn-loading');
+            submitBtn.disabled = true;
+            
+            // Re-enable after 5 seconds (safety net)
+            setTimeout(() => {
+                submitBtn.innerHTML = 'Sign In to Dashboard';
+                submitBtn.classList.remove('btn-loading');
+                submitBtn.disabled = false;
+            }, 5000);
+        });
+
+        // Keep username after failed submission
+        window.addEventListener('load', function() {
+            const usernameInput = document.getElementById('username');
+            if (!usernameInput.value && '{{ request.form.username }}') {
+                usernameInput.value = '{{ request.form.username }}';
+            }
+        });
+    </script>
+</body>
+</html>

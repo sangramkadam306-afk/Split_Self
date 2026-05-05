@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SelfSplit - Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='common.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <!-- Dashboard Header -->
+    <header class="dashboard-header">
+        <div class="header-content">
+            <div class="header-left">
+                <h1>🧠 SelfSplit</h1>
+                <span class="welcome-message">Welcome back, {{ username }}! 👋 Ready to be productive?</span>
+            </div>
+            <div class="header-right">
+                <div class="user-menu">
+                    <span class="user-name">{{ username }}</span>
+                    <a href="{{ url_for('logout') }}" class="logout-btn">Logout</a>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Real-Time Clock -->
+    <div class="real-time-clock">
+        <div id="live-clock">🕐 Loading...</div>
+        <div id="live-date"></div>
+    </div>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="flash-messages">
+                {% for category, message in messages %}
+                    <div class="flash-{{ category }}">{{ message }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    <div class="container">
+        <!-- Main Dashboard Grid -->
+        <div class="dashboard-grid">
+            
+            <!-- Left Column: Task Input & User State -->
+            <div class="left-column">
+                <!-- Task Input Form -->
+                <div class="card">
+                    <h2>➕ Add New Task</h2>
+                    <form method="POST" action="{{ url_for('add_task') }}">
+                        <textarea name="task_text" placeholder="Describe your task... (e.g., 'Finish report by Friday', 'Call client today at 3 PM', 'Submit proposal by tomorrow EOD')" required></textarea>
+                        <div class="form-tips">
+                            <small>💡 Tip: Include deadlines like "by Friday", "today", "tomorrow EOD"</small>
+                        </div>
+                        <button type="submit">Add Task</button>
+                    </form>
+                </div>
+
+                <!-- User State Check-in -->
+                <div class="card">
+                    <h2>🎯 How Are You Feeling?</h2>
+                    <form method="POST" action="{{ url_for('update_state') }}">
+                        <div class="form-group">
+                            <label>Energy Level (1-10):</label>
+                            <input type="range" name="energy_level" min="1" max="10" value="{{ user_state.energy_level if user_state else 5 }}" class="slider">
+                            <div class="slider-labels">
+                                <span>😴 Tired</span>
+                                <span>⚡ Energized</span>
+                            </div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label>Available Time (minutes):</label>
+                            <input type="number" name="available_time" value="{{ user_state.available_time if user_state else 60 }}" min="15" max="240">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label>Current Context:</label>
+                            <textarea name="notes" placeholder="What's your current situation? Working from home? In a meeting? Need deep focus?">{{ user_state.notes if user_state else '' }}</textarea>
+                        </div>
+                        
+                        <button type="submit">Update My State</button>
+                    </form>
+                </div>
+
+                <!-- Quick Task Suggestions -->
+                <div class="card">
+                    <h2>🚀 Quick Add Tasks</h2>
+                    <div class="quick-tasks">
+                        {% for energy_level, suggestions in task_suggestions.items() %}
+                            {% for suggestion in suggestions %}
+                                <form method="POST" action="{{ url_for('add_task') }}" class="quick-task-form">
+                                    <input type="hidden" name="task_text" value="{{ suggestion }}">
+                                    <button type="submit" class="quick-task-btn {{ energy_level }}">
+                                        {{ suggestion }}
+                                    </button>
+                                </form>
+                            {% endfor %}
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Deadline Alerts -->
+                <div class="card alert-card" id="deadline-alerts">
+                    <h2>🔔 Deadline Alerts</h2>
+                    <div id="alerts-container">
+                        <div class="no-alerts">🎉 No urgent deadlines!</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Middle Column: Task Lists -->
+            <div class="middle-column">
+                <!-- Pending Tasks -->
+                <div class="card">
+                    <div class="card-header-with-actions">
+                        <h2>📋 Your Tasks ({{ pending_tasks|length }})</h2>
+                        <div class="card-actions">
+                            <button onclick="refreshTasks()" class="btn-refresh">🔄 Refresh</button>
+                        </div>
+                    </div>
+                    <div class="task-list">
+                        {% if pending_tasks %}
+                            {% for task in pending_tasks %}
+                                <div class="task-item {{ task['energy_level'] }}" data-task-id="{{ task['id'] }}">
+                                    <div class="task-header">
+                                        <span class="task-emoji">{{ task['emoji'] }}</span>
+                                        <span class="task-category">{{ task['category'] }}</span>
+                                        
+                                        <!-- Real Deadline Display -->
+                                        {% if task['deadline'] %}
+                                        <span class="task-deadline {% if is_deadline_soon(task['deadline']) %}deadline-soon{% endif %}">
+                                            📅 {{ task['deadline'][:16] if task['deadline'] else '' }}
+                                            {% if is_deadline_soon(task['deadline']) %}
+                                            <span class="urgent-badge">URGENT</span>
+                                            {% endif %}
+                                        </span>
+                                        {% endif %}
+                                        
+                                        <span class="task-time">{{ task['estimated_mins'] }}min</span>
+                                        <span class="task-priority">P{{ task['priority'] }}</span>
+                                    </div>
+                                    
+                                    <p class="task-text">{{ task['task_text'] }}</p>
+                                    
+                                    <!-- Real Time Metadata -->
+                                    <div class="task-meta">
+                                        <small>Created: {{ task['created_date'][:16] if task['created_date'] else 'Recently' }}</small>
+                                        {% if task['time_spent'] and task['time_spent'] > 0 %}
+                                        <small> • ⏱️ {{ task['time_spent'] }}m spent</small>
+                                        {% endif %}
+                                        {% if task['deadline'] and is_deadline_passed(task['deadline']) %}
+                                        <small> • 🚨 OVERDUE</small>
+                                        {% endif %}
+                                    </div>
+
+                                    <!-- Task Actions -->
+                                    <div class="task-actions">
+                                        <button onclick="startTimeTracking({{ task['id'] }})" class="btn-timer" id="timer-start-{{ task['id'] }}">⏱️ Start Timer</button>
+                                        <button onclick="stopTimeTracking({{ task['id'] }})" class="btn-timer-stop" id="timer-stop-{{ task['id'] }}" disabled>⏹️ Stop Timer</button>
+                                        
+                                        <form method="POST" action="/complete/{{ task['id'] }}" class="action-form">
+                                            <button type="submit" class="btn-complete">✅ Complete</button>
+                                        </form>
+                                        <form method="POST" action="/delete/{{ task['id'] }}" class="action-form">
+                                            <button type="submit" class="btn-delete">🗑️ Delete</button>
+                                        </form>
+                                    </div>
+
+                                    <!-- Active Timer Display -->
+                                    <div class="active-timer" id="active-timer-{{ task['id'] }}" style="display: none;">
+                                        <div class="timer-display">
+                                            <span>⏱️ Tracking time: </span>
+                                            <span id="timer-display-{{ task['id'] }}">00:00:00</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="no-tasks">
+                                <p>🎉 No pending tasks! You're all caught up.</p>
+                                <p class="no-tasks-sub">Add a new task to get started, or take a well-deserved break!</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Recommended Tasks -->
+                {% if recommendations %}
+                <div class="card">
+                    <h2>💡 Recommended For You</h2>
+                    <div class="task-list">
+                        {% for task in recommendations %}
+                            <div class="task-item recommended {{ task['energy_level'] }}">
+                                <div class="task-header">
+                                    <span class="task-emoji">{{ task['emoji'] }}</span>
+                                    <span class="task-category">{{ task['category'] }}</span>
+                                    <span class="task-time">{{ task['estimated_mins'] }}min</span>
+                                    {% if task['deadline'] %}
+                                    <span class="task-deadline">📅 {{ task['deadline'][:10] if task['deadline'] else '' }}</span>
+                                    {% endif %}
+                                </div>
+                                <p class="task-text">{{ task['task_text'] }}</p>
+                                <div class="task-meta">
+                                    <small>Matches your current energy level</small>
+                                </div>
+                                <form method="POST" action="/complete/{{ task['id'] }}" class="action-form">
+                                    <button type="submit" class="btn-complete">✅ Start This</button>
+                                </form>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Right Column: Analytics & Insights -->
+            <div class="right-column">
+                <!-- Real-Time Statistics -->
+                <div class="card">
+                    <h2>📊 Your Statistics</h2>
+                    <div class="stats-grid">
+                        <div class="stat-item">
+                            <div class="stat-number">{{ stats['total_tasks'] or 0 }}</div>
+                            <div class="stat-label">Total Tasks</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-number">{{ stats['completed_tasks'] or 0 }}</div>
+                            <div class="stat-label">Completed</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-number">{{ stats['completed_today'] or 0 }}</div>
+                            <div class="stat-label">Today</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Real-time updates -->
+                    <div class="live-updates">
+                        <div class="update-item">
+                            <span class="update-label">Current Time:</span>
+                            <span id="current-time-display" class="update-value">{{ current_time or 'Loading...' }}</span>
+                        </div>
+                        <div class="update-item">
+                            <span class="update-label">Overdue Tasks:</span>
+                            <span class="update-value urgent">{{ stats['overdue_tasks'] or 0 }}</span>
+                        </div>
+                    </div>
+
+                    {% if stats and stats['total_tasks'] and stats['total_tasks'] > 0 %}
+                    <div class="completion-rate">
+                        {{ ((stats['completed_tasks'] / stats['total_tasks']) * 100)|round(1) }}% Overall Completion
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Energy Distribution Chart -->
+                <div class="card">
+                    <h2>⚡ Task Energy Distribution</h2>
+                    <div class="chart-container">
+                        <canvas id="energyChart" width="300" height="200"></canvas>
+                        <div id="chart-empty-state" style="display: none; text-align: center; padding: 40px; color: #666;">
+                            <div style="font-size: 3em; margin-bottom: 10px;">📊</div>
+                            <p>No tasks yet!</p>
+                            <p style="font-size: 0.9em; margin-top: 5px;">Add some tasks to see your energy distribution</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- User State Summary -->
+                {% if user_state %}
+                <div class="card">
+                    <h2>👤 Current State</h2>
+                    <div class="user-state">
+                        <div class="state-item">
+                            <span class="state-label">Energy Level:</span>
+                            <span class="state-value">
+                                {% for i in range(10) %}
+                                    <span class="energy-dot {% if i < user_state['energy_level'] %}active{% endif %}"></span>
+                                {% endfor %}
+                                ({{ user_state['energy_level'] }}/10)
+                            </span>
+                        </div>
+                        <div class="state-item">
+                            <span class="state-label">Available Time:</span>
+                            <span class="state-value">{{ user_state['available_time'] }} minutes</span>
+                        </div>
+                        {% if user_state['notes'] %}
+                        <div class="state-item">
+                            <span class="state-label">Context:</span>
+                            <span class="state-value">{{ user_state['notes'] }}</span>
+                        </div>
+                        {% endif %}
+                        <div class="state-item">
+                            <span class="state-label">Last Updated:</span>
+                            <span class="state-value">{{ user_state['timestamp'][:16] if user_state['timestamp'] else 'Recently' }}</span>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- AI Productivity Coach -->
+                <div class="card">
+                    <h2>🤖 Productivity Coach</h2>
+                    <div class="coach-chat">
+                        <div id="coach-messages">
+                            <div class="coach-message">
+                                <strong>Coach:</strong> Welcome to your dashboard! I see you have {{ pending_tasks|length }} tasks. Ready to boost your productivity? 🚀
+                            </div>
+                            {% if stats['overdue_tasks'] and stats['overdue_tasks'] > 0 %}
+                            <div class="coach-message">
+                                <strong>Coach:</strong> You have {{ stats['overdue_tasks'] }} overdue tasks. Let's focus on those first!
+                            </div>
+                            {% endif %}
+                        </div>
+                        <div class="coach-input">
+                            <input type="text" id="coach-question" placeholder="Ask for productivity advice...">
+                            <button onclick="askCoach()">Ask</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pomodoro Timer -->
+                <div class="card">
+                    <h2>🍅 Focus Timer</h2>
+                    <div class="pomodoro-container">
+                        <div class="timer-display">
+                            <div id="pomodoro-time">25:00</div>
+                            <div id="pomodoro-status">Ready to focus</div>
+                            <div class="pomodoro-stats">
+                                <small>Today's Sessions: <span id="pomodoro-count">0</span></small>
+                            </div>
+                        </div>
+                        
+                        <div class="pomodoro-controls">
+                            <button onclick="startPomodoro()" id="start-btn">Start Focus</button>
+                            <button onclick="pausePomodoro()" id="pause-btn" disabled>Pause</button>
+                            <button onclick="completePomodoro()" id="complete-btn" disabled>Complete</button>
+                        </div>
+                        
+                        <div class="pomodoro-task">
+                            <select id="task-selector">
+                                <option value="">Select a task to focus on...</option>
+                                {% for task in pending_tasks %}
+                                <option value="{{ task['id'] }}">{{ task['emoji'] }} {{ task['task_text'][:30] }}{% if task['task_text']|length > 30 %}...{% endif %}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="dashboard-footer">
+            <p>SelfSplit 🧠 • AI-Powered Productivity • {{ current_time.split(' ')[0] if current_time else '' }}</p>
+            <p class="footer-links">
+                <span id="page-load-time">Logged in as: {{ username }}</span>
+                <span> • </span>
+                <a href="{{ url_for('logout') }}">Logout</a>
+            </p>
+        </footer>
+    </div>
+
+    <!-- JavaScript Files -->
+    <script src="{{ url_for('static', filename='common.js') }}"></script>
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+
+    <script>
+        // Enhanced initialization with real-time features
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('SelfSplit Dashboard Initialized - Welcome {{ username }}!');
+            
+            // Initialize real-time clock
+            updateLiveClock();
+            
+            // Initialize charts
+            setTimeout(() => {
+                if (typeof initCharts === 'function') {
+                    initCharts();
+                }
+            }, 100);
+
+            // Check for deadline alerts
+            checkDeadlineAlerts();
+
+            // Start auto-refresh for real-time data
+            startAutoRefresh();
+
+            // Record page load time
+            document.getElementById('page-load-time').textContent = 
+                'Logged in as: {{ username }} • Page loaded at: ' + new Date().toLocaleTimeString();
+
+            // Add smooth animations
+            addSmoothAnimations();
+        });
+
+        // Real-Time Clock Function
+        function updateLiveClock() {
+            const now = new Date();
+            
+            // Format time (HH:MM:SS AM/PM)
+            const time = now.toLocaleTimeString('en-US', { 
+                hour12: true, 
+                hour: '2-digit', 
+                minute: '2-digit', 
+                second: '2-digit' 
+            });
+            
+            // Format date (Day, Month Date, Year)
+            const date = now.toLocaleDateString('en-US', { 
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+            
+            // Update DOM
+            document.getElementById('live-clock').textContent = `🕐 ${time}`;
+            document.getElementById('live-date').textContent = date;
+            document.getElementById('current-time-display').textContent = time;
+        }
+
+        // Update clock every second
+        setInterval(updateLiveClock, 1000);
+
+        // Check for deadline alerts
+        function checkDeadlineAlerts() {
+            // Simple client-side deadline check
+            const deadlines = document.querySelectorAll('.task-deadline');
+            let urgentCount = 0;
+            
+            deadlines.forEach(deadline => {
+                if (deadline.classList.contains('deadline-soon')) {
+                    urgentCount++;
+                }
+            });
+            
+            const alertsContainer = document.getElementById('alerts-container');
+            if (urgentCount > 0) {
+                alertsContainer.innerHTML = `
+                    <div class="alert-item high">
+                        <strong>URGENT</strong>
+                        <p>You have ${urgentCount} tasks with approaching deadlines!</p>
+                        <small>Complete them soon</small>
+                    </div>
+                `;
+            }
+        }
+
+        // Auto-refresh data
+        function startAutoRefresh() {
+            // Refresh alerts every 30 seconds
+            setInterval(checkDeadlineAlerts, 30000);
+        }
+
+        // Utility functions
+        function refreshTasks() {
+            window.location.reload();
+        }
+
+        function addSmoothAnimations() {
+            // Add hover effects to cards
+            const cards = document.querySelectorAll('.card');
+            cards.forEach(card => {
+                card.addEventListener('mouseenter', function() {
+                    this.style.transform = 'translateY(-5px)';
+                });
+                card.addEventListener('mouseleave', function() {
+                    this.style.transform = 'translateY(0)';
+                });
+            });
+        }
+
+        // Task completion with confirmation
+        document.querySelectorAll('.btn-complete').forEach(button => {
+            button.addEventListener('click', function(e) {
+                if (!confirm('Mark this task as completed?')) {
+                    e.preventDefault();
+                }
+            });
+        });
+
+        // Task deletion with confirmation
+        document.querySelectorAll('.btn-delete').forEach(button => {
+            button.addEventListener('click', function(e) {
+                if (!confirm('Are you sure you want to delete this task?')) {
+                    e.preventDefault();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
